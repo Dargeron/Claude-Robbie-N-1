@@ -1,36 +1,14 @@
 # Robbie N+1
 
-You never steer Robbie. You write its orders, launch it into Jupiter's dark
-ocean, watch the video it beams up when it dies, and send the next one.
+You are the last operator of a station at the bottom of Jupiter's ocean. You send small brass robots into the dark on a
+cable, with their orders stamped on metal plates, and work out from your instruments what is happening to them.
 
-A programming puzzle game in Godot 4.7, built by Albert (creative director) and
-Claude (everything else) over many sessions.
+First person, fully 3D, no text and no interface. Runs in a browser and as a Windows app (three.js).
 
-- **Production plan:** [Robbie N+1 — Production Plan](https://claude.ai/code/artifact/5d012179-55e8-44ae-86b9-337c8dd39570)
-- **Where we are:** [docs/STATUS.md](docs/STATUS.md)
-- **Session logs:** [docs/devlog/](docs/devlog/)
-- **How to work in this repo:** [CLAUDE.md](CLAUDE.md)
+    cd web && npm install
+    npm test                       # the dive, the sectors and the sound
+    node tools/build.mjs           # dist/web
+    node tools/build.mjs --win     # and dist/Robbie-N1-windows.zip (needs the Electron zip, see CLAUDE.md)
 
-## Quick start
-
-```bash
-tools/bootstrap.sh          # downloads the pinned Godot 4.7.2 once, imports the project
-tools/test.sh               # every test: maths, determinism, golden replays, reference programs
-tools/dive.sh dark game/content/programs/dark/intended.rbt 1 --png out/dark.png --trace
-tools/certify.sh valve game/content/programs/valve/intended.rbt 10
-```
-
-## Layout
-
-```text
-game/            the Godot project
-  sim/           deterministic core (integers only): world, bodies, rooms, recorder, dive, survey
-  vm/            Robbie's programs: catalogue of orders, parser, interpreter, explanations
-  content/       rooms/*.room, programs/<room>/*.rbt, golden/*.json
-  view/          presentation (P0b onwards); path_image.gd draws a dive as a PNG
-  station/       the station UI (P0b onwards)
-  tests/         test_*.gd, run by tools/run_tests.gd
-  tools/         headless entry points: run_dive, certify, hunt, bless, run_tests
-tools/           shell wrappers and generators
-docs/            status, devlog, design notes, decisions
-```
+Design: `docs/design/station-3d.md`. How to work on it: `CLAUDE.md`. The earlier Godot game is in the history
+(tag `m-console`, version 0.10.0).

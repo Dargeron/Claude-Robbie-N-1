@@ -1,13 +1,11 @@
-# Godot
-game/.godot/
-game/.import/
-*.translation
-# Builds and local caches
+# Made by the tools
 build/
-exports/
-tools/.cache/
-out/
-*.tmp
+web/build/
+web/dist/
+web/shots/
+web/node_modules/
+web/desktop/icon_src.png
+web/data/tex/*.png
 # Secrets never go in the repo
 *.key
 *.pem
@@ -15,10 +13,5 @@ out/
 *.jks
 service-account*.json
 .env
-# Packaged web build (regenerate with tools/web_artifact.sh)
-build/
-.wrangler/
-
-# Python caches
 __pycache__/
 *.pyc

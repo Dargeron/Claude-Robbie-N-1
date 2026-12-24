@@ -1,0 +1,53 @@
+// Steam, spray, sparks, bubbles, dust in the lamplight; the cable; and loose things that fall and float.
+import * as THREE from 'three'
+import RAPIER from '@dimforge/rapier3d-compat'
+const V = (x, y, z) => new THREE.Vector3(x, y, z)
+export class Motes {
+  constructor(scene, n = 900) {
+    this.n = n; this.i = 0; const g = this.g = new THREE.BufferGeometry(); this.pos = new Float32Array(n * 3); this.dat = new Float32Array(n * 4); this.vel = new Float32Array(n * 3); this.life = new Float32Array(n * 2); this.kind = new Uint8Array(n)
+    g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('d', new THREE.BufferAttribute(this.dat, 4).setUsage(THREE.DynamicDrawUsage))
+    this.u = { sc: { value: 900 }, amb: { value: V(1, 1, 1) }, sP: { value: null }, sD: { value: null }, sC: { value: null } }
+    const m = new THREE.ShaderMaterial({ uniforms: this.u, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, premultipliedAlpha: true, toneMapped: false,
+      vertexShader: 'attribute vec4 d; varying vec4 k; varying vec3 lit; uniform float sc; uniform vec3 amb; uniform vec4 sP[5]; uniform vec4 sD[5]; uniform vec4 sC[5]; void main(){ k = d; vec4 p = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * p; gl_PointSize = d.x > 0. ? min(d.x * sc / -p.z, 420.) : 0.; lit = amb; for (int i = 0; i < 5; i++) { if (sC[i].w <= 0.) continue; vec3 v = position - sP[i].xyz; float l = dot(v, v); lit += sC[i].rgb * sC[i].w * .55 / (l + .4) * smoothstep(sD[i].w, mix(sD[i].w, 1., .5), dot(v, sD[i].xyz) / sqrt(l)); } }',
+      fragmentShader: `varying vec4 k; varying vec3 lit; float h(vec2 p){ return fract(sin(dot(p, vec2(12.9, 78.2))) * 43758.5); } float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + 1.), f.x), f.y); }
+        void main(){ vec2 c = gl_PointCoord * 2. - 1.; float r = length(c); if (r > 1.) discard; if (k.z < .5) { float a = k.y * pow(1. - r, 1.4) * (.35 + n(c * 2.2 + k.w * 9.) * .9); gl_FragColor = vec4(lit * .32 * a, a * .55); } else if (k.z < 1.5) { gl_FragColor = vec4(vec3(1., .62, .25) * k.y * 26. * smoothstep(1., .1, r), 0.); } else { float rim = smoothstep(.55, .95, r) * .5 + smoothstep(.5, 0., length(c - vec2(-.35, -.4))); gl_FragColor = vec4(lit * (.10 + rim) * k.y, k.y * .22); } }` })
+    this.o = new THREE.Points(g, m); this.o.frustumCulled = false; this.o.renderOrder = 9; scene.add(this.o)
+  }
+  /** kind 0 vapour, 1 spark, 2 water */
+  add(p, v, life, size, kind, a = 1) { const i = this.i = (this.i + 1) % this.n; this.pos.set([p.x, p.y, p.z], i * 3); this.vel.set([v.x, v.y, v.z], i * 3); this.life[i * 2] = this.life[i * 2 + 1] = life; this.dat.set([size, a, kind, Math.random()], i * 4); this.kind[i] = kind; this['s' + i] = size; this['a' + i] = a }
+  update(dt) {
+    const { pos, vel, life, dat, kind } = this
+    for (let i = 0; i < this.n; i++) { if (life[i * 2] <= 0) continue; life[i * 2] -= dt; const u = Math.max(0, life[i * 2] / life[i * 2 + 1]), j = i * 3, k = kind[i]; if (k === 0) { const q = Math.exp(-dt * 2.4); vel[j] *= q; vel[j + 1] = vel[j + 1] * q + dt * .35; vel[j + 2] *= q; dat[i * 4] = this['s' + i] * (1 + (1 - u) * 5); dat[i * 4 + 1] = this['a' + i] * u * Math.min(1, (1 - u) * 14) } else { vel[j + 1] -= 9.8 * dt; dat[i * 4 + 1] = this['a' + i] * (k === 1 ? u * u : Math.min(1, u * 3)); if (pos[j + 1] < .01 && Math.hypot(pos[j], pos[j + 2]) > 2) { pos[j + 1] = .01; vel[j + 1] *= -.35; vel[j] *= .6; vel[j + 2] *= .6 } if (pos[j + 1] < -.3) life[i * 2] = 0 }
+      pos[j] += vel[j] * dt; pos[j + 1] += vel[j + 1] * dt; pos[j + 2] += vel[j + 2] * dt; if (life[i * 2] <= 0) dat[i * 4] = 0 }
+    this.g.attributes.position.needsUpdate = this.g.attributes.d.needsUpdate = true
+  }
+}
+export class Cable {
+  constructor(scene, mat) { this.N = 46; this.K = 7; const n = (this.N + 1) * (this.K + 1), g = this.g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); const m = new Uint8Array(n * 4); for (let i = 0; i < n; i++) m.set([0, 230, 120, 0], i * 4); g.setAttribute('aMask', new THREE.BufferAttribute(m, 4, true)); const ix = []; for (let i = 0; i < this.N; i++) for (let k = 0; k < this.K; k++) { const a = i * (this.K + 1) + k, b = a + this.K + 1; ix.push(a, b, a + 1, b, b + 1, a + 1) } g.setIndex(ix); this.o = new THREE.Mesh(g, mat); this.o.castShadow = this.o.receiveShadow = true; this.o.frustumCulled = false; this.o.userData.amb = Array.from({ length: 6 }, () => V(.1, .1, .1)); this.o.onBeforeRender = (r, s, c, ge, m2) => { const u = m2.userData.u; if (u) { u.uAmb.value = this.o.userData.amb; u.kGlow.value = 0; m2.uniformsNeedUpdate = true } }; scene.add(this.o) }
+  set(pts, r = .0125) { const { N, K } = this, P = this.g.attributes.position.array, Q = this.g.attributes.normal.array, c = V(0, 0, 0), d = V(0, 0, 0), a = V(0, 0, 0), b = V(0, 0, 0); const L = pts.length - 1; const at = t => { const x = Math.min(L - 1e-4, t * L), i = Math.floor(x); return c.copy(pts[i]).lerp(pts[i + 1], x - i) }; for (let i = 0; i <= N; i++) { const p = at(i / N).clone(); d.copy(at(Math.min(1, (i + .5) / N))).sub(at(Math.max(0, (i - .5) / N))); d.normalize(); a.set(d.y, d.z, d.x).cross(d).normalize(); b.copy(d).cross(a); for (let k = 0; k <= K; k++) { const t = k / K * 6.2832, x = Math.cos(t), y = Math.sin(t), o = (i * (K + 1) + k) * 3; for (let j = 0; j < 3; j++) { const e = a.getComponent(j) * x + b.getComponent(j) * y; Q[o + j] = e; P[o + j] = p.getComponent(j) + e * r } } } this.g.attributes.position.needsUpdate = this.g.attributes.normal.needsUpdate = true }
+}
+export class Loose {
+  static async make(W, scene, pool, A) { await RAPIER.init(); const L = new Loose(); L.W = W; L.scene = scene; L.pool = pool; L.A = A; L.items = []; L.build(); return L }
+  build() {
+    const w = this.w = new RAPIER.World({ x: 0, y: -9.81, z: 0 }), fix = (x, y, z, hx, hy, hz, q) => { const d = RAPIER.ColliderDesc.cuboid(hx, hy, hz).setTranslation(x, y, z).setFriction(.7).setRestitution(.12); if (q) d.setRotation(q); w.createCollider(d) }, ry = a => { const q = new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), a); return { x: q.x, y: q.y, z: q.z, w: q.w } }
+    for (let i = 0; i < 32; i++) { const a = i / 32 * 6.2832, c = Math.cos(a), s = Math.sin(a); fix(c * 3.7, -.1, s * 3.7, 1.72, .1, .56, ry(-a)); fix(c * 1.88, .0, s * 1.88, .15, .31, .20, ry(-a)); if (Math.abs(a - 1.571) > .16) fix(c * 5.3, 1.8, s * 5.3, .12, 1.8, .55, ry(-a)) }
+    fix(0, -.1, 7, .6, .1, 2.2); fix(-.75, 1, 7, .1, 1, 1.9); fix(.75, 1, 7, .1, 1, 1.9); fix(0, -.1, 10.55, 2.1, .1, 2.1); for (let i = 0; i < 20; i++) { const a = i / 20 * 6.2832; if (Math.abs(a - 4.712) < .4) continue; fix(Math.cos(a) * 2.1, 1.2, 10.55 + Math.sin(a) * 2.1, .1, 1.2, .36, ry(-a)) }
+    const slab = (m, hx, hy, hz, off) => { const p = V(0, 0, 0), q = new THREE.Quaternion(), s = V(0, 0, 0); this.W.marks[m].decompose(p, q, s); p.add(off.applyQuaternion(q)); fix(p.x, p.y, p.z, hx, hy, hz, q) }
+    slab('bench', .75, .03, .31, V(0, -.03, 0)); slab('shelf', .75, .02, .08, V(0, -.02, 0)); slab('altar', .85, .02, .10, V(0, -.02, 0)); slab('chart', .72, .02, .46, V(0, -.02, 0)); slab('chart_tray', .65, .012, .04, V(0, -.012, 0)); slab('post', .23, .02, .18, V(0, -.03, 0)); slab('cabin_shelf', .47, .015, .15, V(0, -.015, 0)); slab('bunk', .41, .05, .95, V(0, 0, 0))
+    const q = new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), .209); fix(0, .87, -4.51, 1.95, .03, .40, q); fix(0, .4, -4.66, 1.9, .42, .35); const t = this.W.pos('chart'); fix(t.x, .45, t.z, .5, .45, .3, ry(.26)); const b = this.W.pos('bench')
+  }
+  /** Give a thing weight. half: its box; round: a cylinder instead */
+  add(o, half, o2 = {}) {
+    const q = o.quaternion, d = RAPIER.RigidBodyDesc.dynamic().setTranslation(o.position.x, o.position.y, o.position.z).setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }).setLinearDamping(.12).setAngularDamping(.5).setCcdEnabled(true), b = this.w.createRigidBody(d), c = (o2.round ? RAPIER.ColliderDesc.cylinder(half[1], half[0]) : RAPIER.ColliderDesc.cuboid(...half)).setDensity(o2.dens || 1200).setFriction(.65).setRestitution(.15); const f = o2.off || [0, 0, 0]; c.setTranslation(...f); this.w.createCollider(c, b); const it = { o, b, half, float: o2.float ?? -.5, snd: o2.snd || 'click', vy: 0, ...o2.tag && { tag: o2.tag }, big: Math.max(...half) }; if (o2.sleep !== false) b.sleep(); o.userData.loose = it; this.items.push(it); return it
+  }
+  hold(it, target, quat, dt) { const b = it.b, p = b.translation(); b.wakeUp(); const k = Math.min(18, .35 / dt); b.setLinvel({ x: (target.x - p.x) * k, y: (target.y - p.y) * k, z: (target.z - p.z) * k }, true); const q = b.rotation(), c = new THREE.Quaternion(q.x, q.y, q.z, q.w), e = quat.clone().multiply(c.invert()); if (e.w < 0) e.set(-e.x, -e.y, -e.z, -e.w); b.setAngvel({ x: e.x * 22, y: e.y * 22, z: e.z * 22 }, true); it.held = true }
+  jolt(k) { for (const it of this.items) { it.b.wakeUp(); it.b.setLinvel({ x: (Math.random() - .5) * k * 2, y: (.4 + Math.random()) * k, z: (Math.random() - .5) * k * 2 }, true); it.b.setAngvel({ x: (Math.random() - .5) * k * 7, y: (Math.random() - .5) * k * 7, z: (Math.random() - .5) * k * 7 }, true) } }
+  update(dt) {
+    this.acc = Math.min(.1, (this.acc || 0) + dt)
+    while (this.acc > 1 / 60) { this.acc -= 1 / 60; this.w.timestep = 1 / 60
+      for (const it of this.items) { const p = it.b.translation(), v = it.b.linvel(); if (it.held) { it.held = false; continue } const inPool = Math.hypot(p.x, p.z) < 1.8 && p.y < -.28; if (inPool) { if (!it.wet) { it.wet = true; const s = Math.min(1, Math.abs(v.y) * .3); this.pool.poke(p.x, p.z, .12 + it.big, -.05 * s - .02); this.A.hit('plop', { at: p, v: .25 + s * .5 }) } const m = it.b.mass(); it.b.applyImpulse({ x: -v.x * m * .05, y: m * (9.81 * (1 + it.float * .6) / 60 - v.y * .06), z: -v.z * m * .05 }, true) } else { it.wet = false; const dv = Math.abs(v.y - it.vy); if (dv > .9 && it.quiet !== true) this.A.hit(it.snd, { at: p, v: Math.min(.5, dv * .09), vary: .2 }) } it.vy = v.y; if (p.y < -6) this.onLost?.(it) }
+      this.w.step() }
+    for (const it of this.items) { const p = it.b.translation(), q = it.b.rotation(); it.o.position.set(p.x, p.y, p.z); it.o.quaternion.set(q.x, q.y, q.z, q.w) }
+  }
+  remove(it) { this.w.removeRigidBody(it.b); this.items.splice(this.items.indexOf(it), 1); it.o.userData.loose = null }
+}

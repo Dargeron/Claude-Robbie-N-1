@@ -1,0 +1,15 @@
+// The rest of the game, faster: a win, gifts, home alive, a snap, leaks, the big one, the end.
+export default async ({ shot, ev }) => {
+  const say = async f => console.log(await ev(f))
+  await ev(() => { const g = G.game; run(10); g.power.w = 1; g.knifeA = 0; g.close(); run(6); window.rack = (...rows) => { for (let i = 0; i < 6; i++) for (const w of ['c', 'a']) { const p = g.rack[i][w]; if (p) { g.rack[i][w] = null; if (p.not) g.flip(p, true); g.onPeg(p, true) } } rows.forEach(([c, a], i) => { if (c) { const n = c[0] === '!', k = c.replace('!', ''), p = g.pegs[k].stack.pop(); if (n) g.flip(p, true); g.setIn(p, i, 'c') } g.setIn(g.pegs[a].stack.pop(), i, 'a') }) }
+    window.lever = v => { g.leverA = v * -.42; run(.3) }; window.launch = () => { g.power.w = 1; lever(1); run(8, () => g.state !== 'under'); g.letGo(); run(3.2); return !!g.live }; window.finish = (s = 200) => { const t = run(s, () => { g.power.w = 1; if (g.leaks.some(l => l)) g.leaks.fill(0); g.steam = 1; return !!g.live }); return g.outcome + ' after ' + t.toFixed(0) + 's' }; window.next = () => { lever(-1); run(14, () => { g.power.w = 1; return !g.stubU && !['coming', 'hanging'].includes(g.state) }); if (g.stubU) { g.takeStub(); g.up(); run(2) } run(9, () => !(g.state === 'hanging' && g.unit.awake > .9)); return g.state + ' ' + g.unit.awake.toFixed(1) } })
+  await say(() => { rack([null, 'act_beacon']); launch(); run(4); lever(-1); const r = finish(60); lever(-1); run(7); return 'hauled home: ' + r + ' lost ' + G.game.save.lost + ' ' + G.game.state })
+  await say(() => { launch(); run(2); lever(0); const r = finish(60); return 'braked too long: ' + r + ' lost ' + G.game.save.lost + ' | ' + next() })
+  await say(() => { rack([null, 'act_left']); return 'launch ' + launch() }); await ev(() => { stand(1.2, -3.2, G.W.pos('hydro')); run(24); G.game.pingNow(); run(1.4); lookAt(G.W.pos('scope')) }); await shot('01_scope')
+  await say(() => finish() + ' won ' + G.game.save.won); await ev(() => { stand(2.9, -.4, G.W.pos('chart')); run(4) }); await shot('02_chart_won')
+  await ev(() => { stand(-.2, -2.9, G.W.pos('window')); run(1) }); await shot('03_beacon'); await say(() => { stand(3.1, .8, G.W.pos('post')); run(6); return 'plates ' + G.game.save.plates }); await shot('04_post')
+  await say(() => next()); await say(() => { const g = G.game; stand(2.6, -2.7, g.wheel.position); pull(find('sector_wheel'), 14, 0, .55); run(2); return 'sector ' + g.save.sector }); await shot('05_sector')
+  await say(() => { rack(['con_near', 'act_stop'], [null, 'act_lampoff'], [null, 'act_beacon']); launch(); run(5); G.game.burst(1); run(2); return 'steam ' + G.game.steam.toFixed(2) }); await ev(() => { stand(2.6, 2.6, G.game.valves[1].at); run(1) }); await shot('06_burst')
+  await say(() => { const g = G.game, v = g.valves[1]; stand(3.1, 1.6, v.o.position); at(g.use.find(u => u.o === v.o)); g.down(); const t = run(8, () => { g.move(14, 6); return g.leaks[1] > 0 }); g.up(); return 'valve shut in ' + t.toFixed(1) + 's' })
+  await say(() => finish() + ' won ' + G.game.save.won)
+}

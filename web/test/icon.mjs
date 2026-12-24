@@ -1,0 +1,1 @@
+export default async ({ p, ev }) => { await ev(() => { const g = G.game; run(10); g.power.w = 1; g.knifeA = 0; g.close(); run(9); stand(-.4, -2.45, g.unitPos()); run(2); g.unit.mood = 1; G.cam.fov = 19; G.cam.updateProjectionMatrix(); lookAt(g.unitPos()); g.unit.blinkAt = 3 }); await ev(() => see()); await p.screenshot({ path: 'desktop/icon_src.png' }) }
