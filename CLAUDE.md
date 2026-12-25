@@ -21,7 +21,7 @@ improve them, again and again. He plays on Windows; the browser version is a bon
 | `npx esbuild src/main.js --bundle --format=esm --outfile=build/game.js` | Bundle for testing |
 | `NODE_PATH=$(npm root -g) node tools/play.mjs <out> 1280x720 test/<script>.mjs new=1` | Plays the game headless with real aiming and dragging, saves screenshots, fails on any error. `first`, `dive`, `more`, `window`, `look`, `final` |
 | `node tools/sea.mjs '[{"b":1,"lev":19,"eye":1}]'` | Only the ocean behind the window, fast |
-| `node tools/build.mjs [--win]` | `dist/web`, and the Windows zip. Needs `electron-v*-win32-x64.zip` from Electron's GitHub releases at `~/.cache/robbie/electron/e.zip` |
+| `node tools/build.mjs [--win]` | `dist/web`, and the Windows zip. Fetches Electron once |
 | `python3 tools/sheet.py out.jpg 2 a.png b.png` | Contact sheet |
 
 Models and light (from `tools/blender/`, needs `pip install bpy numpy pillow`):
@@ -50,6 +50,10 @@ There was no Blender MCP server available; Blender runs as a Python module inste
 - There is no graphics card in the cloud machine. A frame takes seconds. Compare timings with `test/perf.mjs`; they
   say nothing absolute.
 - The browser's save is `localStorage['robbie-descent']`. `?new=1` ignores it; holding Backspace four seconds wipes it.
+
+## Publishing
+Push to `main` with a new version in `web/package.json` and `RELEASE.md`: GitHub builds and releases it. Everything about
+access and publishing is in `docs/PUBLISHING.md`. Check that this session can push **before** you start.
 
 ## Definition of done
 `npm test` passes, `tools/play.mjs` reports no errors, you looked at the screenshots, `docs/STATUS.md` and a devlog entry

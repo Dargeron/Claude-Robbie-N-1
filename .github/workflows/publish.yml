@@ -1,0 +1,108 @@
+name: Test and publish
+
+# Every push is tested. A push to main also updates the playable web page, and, when web/package.json has a version
+# that hasn't been released yet, builds the Windows game and puts it on the Releases page.
+# Nobody needs to make a tag, upload a file or hold a key: change the version, write RELEASE.md, push to main.
+
+on:
+  push:
+    branches: ["**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults: { run: { working-directory: web } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npm test
+      - run: node tools/build.mjs
+      - uses: actions/upload-artifact@v4
+        with: { name: web, path: web/dist/web, retention-days: 7 }
+
+  # Opens the built game in a real browser and works the first machines. Slow without a graphics card, so it reports
+  # but does not hold up a release.
+  play:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults: { run: { working-directory: web } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v4
+        with: { name: web, path: web/dist/web }
+      - run: npm install -g playwright@1 && playwright install --with-deps chromium
+      - run: ROOT="$PWD/dist/web" NODE_PATH="$(npm root -g)" node tools/play.mjs shots 1280x720 test/smoke.mjs new=1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: screenshots, path: web/shots, if-no-files-found: ignore }
+
+  release:
+    needs: test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        name: Is this a new version?
+        run: |
+          v=$(node -p "require('./web/package.json').version")
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          if gh release view "v$v" >/dev/null 2>&1; then
+            echo "new=no" >> "$GITHUB_OUTPUT"; echo "v$v is already released: nothing to publish. Raise the version in web/package.json to release."
+          else
+            head -1 RELEASE.md | grep -q "^# $v " || { echo "::error::The first line of RELEASE.md must be '# $v · <title>'"; exit 1; }
+            echo "new=yes" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@v4
+        if: steps.v.outputs.new == 'yes'
+        with: { node-version: 22 }
+      - name: Build the Windows game
+        if: steps.v.outputs.new == 'yes'
+        working-directory: web
+        run: npm ci && node tools/build.mjs --win
+      - name: Publish the release
+        if: steps.v.outputs.new == 'yes'
+        run: |
+          title=$(head -1 RELEASE.md | sed 's/^# //')
+          tail -n +2 RELEASE.md > notes.md
+          gh release create "v${{ steps.v.outputs.version }}" "web/dist/Robbie-N1-${{ steps.v.outputs.version }}-windows.zip" \
+            --target "$GITHUB_SHA" --title "Robbie N+1 $title" --notes-file notes.md --latest
+
+  # Needs one click once: repository Settings > Pages > Source: GitHub Actions.
+  page:
+    needs: test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: web, path: site }
+      - uses: actions/upload-pages-artifact@v4
+        with: { path: site }
+      - id: deploy
+        uses: actions/deploy-pages@v4

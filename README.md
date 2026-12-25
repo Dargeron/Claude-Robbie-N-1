@@ -8,7 +8,7 @@ First person, fully 3D, no text and no interface. Runs in a browser and as a Win
     cd web && npm install
     npm test                       # the dive, the sectors and the sound
     node tools/build.mjs           # dist/web
-    node tools/build.mjs --win     # and dist/Robbie-N1-windows.zip (needs the Electron zip, see CLAUDE.md)
+    node tools/build.mjs --win     # and the Windows zip
 
-Design: `docs/design/station-3d.md`. How to work on it: `CLAUDE.md`. The earlier Godot game is in the history
+Design: `docs/design/station-3d.md`. How to work on it: `CLAUDE.md`. Publishing: `docs/PUBLISHING.md`. The earlier Godot game is in the history
 (tag `m-console`, version 0.10.0).

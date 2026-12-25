@@ -14,6 +14,10 @@ matches the old game's 108 recorded dives. Every sector has several solutions wi
 - How the controls feel, and whether a new player understands the machines without words.
 - The Windows app itself: its Linux twin runs; the .exe has only been packed.
 
+## Where the builds are
+GitHub makes them when `main` gets a new version: see `docs/PUBLISHING.md`. The workflow was written and its steps were
+run by hand on 2026-12-25; it has not yet run on GitHub.
+
 ## Next
 1. Albert's first playthrough: what he didn't understand, what felt stiff, what was too dark or too loud.
 2. Sound pass from his notes, creatures first: they must be told apart by ear.

@@ -10,7 +10,8 @@ import { Player } from './game/player.js'
 import { Game } from './game/game.js'
 const Q = new URLSearchParams(location.search), asset = p => 'data/' + p, V = (x, y, z) => new THREE.Vector3(x, y, z)
 const r = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' }); r.toneMapping = THREE.NoToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.autoClear = false; r.info.autoReset = false; document.body.append(r.domElement); r.domElement.style.cssText = 'display:block;width:100vw;height:100vh;opacity:0;transition:opacity 1.2s'
-const inflate = async p => { const x = await fetch(asset(p)); if (!x.ok) throw new Error(p + ' ' + x.status); return p.endsWith('.gz') ? new Response(x.body.pipeThrough(new DecompressionStream('gzip'))) : x }
+// Packed data arrives gzipped; some hosts unpack it on the way, so look at the bytes, not the name.
+const inflate = async p => { const x = await fetch(asset(p)); if (!x.ok) throw new Error(p + ' ' + x.status); const b = await x.arrayBuffer(), h = new Uint8Array(b, 0, 2); return h[0] === 31 && h[1] === 139 ? new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))) : new Response(b) }
 const roomNames = ['dark', 'jellyfish', 'nursery', 'listeners', 'gallery', 'valve', 'lights', 'lock'], Z = window.PACKED ? '.gz' : ''
 const [, j, b, rooms] = await Promise.all([loadTextures(asset), inflate('world.json' + Z).then(x => x.json()), inflate('world.bin' + Z).then(x => x.arrayBuffer()), Promise.all(roomNames.map(n => fetch(asset('rooms/' + n + '.txt')).then(x => x.text())))])
 const W = new World3(j, b), scene = new THREE.Scene(), post = new Post(r), rig = new Rig(scene, W, post), A = new Audio(); const station = W.station(); scene.add(station); scene.background = new THREE.Color(.001, .010, .012)
